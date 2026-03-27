@@ -1,0 +1,237 @@
+openapi: 3.1.2
+info:
+  title: "Schema QA and Monitoring API"
+  version: "1.0.0"
+  description: |
+    API-first platform for structured data QA, validation, generation, and baseline monitoring.
+servers:
+  - url: "https://api.schemaqa.example.com"
+  - url: "http://localhost:8000"
+    description: "Local development"
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        detail:
+          type: string
+        code:
+          type: string
+
+    AnalysisRequest:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        html:
+           type: string
+        page_type_hint:
+           type: string
+      required:
+        - url
+        
+    AnalysisJobResponse:
+      type: object
+      properties:
+        job_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [pending, fetching, analyzing, completed, failed]
+          
+    MonitorCreateRequest:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        page_type:
+          type: string
+        schedule:
+          type: string
+          enum: [daily, weekly, hourly]
+
+    WebhookCreateRequest:
+      type: object
+      properties:
+        endpoint_url:
+          type: string
+          format: uri
+        events:
+          type: array
+          items:
+            type: string
+
+paths:
+  /v1/analyses:
+    post:
+      summary: "Create a new analysis job for a URL or raw HTML"
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalysisRequest'
+      responses:
+        '202':
+          description: "Analysis job created"
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalysisJobResponse'
+
+  /v1/analyses/{analysis_id}:
+    get:
+      summary: "Get analysis results"
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - in: path
+          name: analysis_id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: "Full analysis response including graphs, issues, and validation results."
+
+  /v1/validations/html:
+    post:
+      summary: "Synchronous lightweight HTML validation"
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                html:
+                  type: string
+      responses:
+        '200':
+          description: "Validation issues and markup graph"
+
+  /v1/monitors:
+    post:
+      summary: "Create a new semantic drift monitor"
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MonitorCreateRequest'
+      responses:
+        '201':
+          description: "Monitor created"
+    get:
+      summary: "List monitors"
+      security:
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: "Array of monitors"
+
+  /v1/monitors/{monitor_id}:
+    get:
+      summary: "Get monitor details"
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - in: path
+          name: monitor_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: "Monitor object"
+
+  /v1/monitors/{monitor_id}/runs:
+    get:
+      summary: "List history of monitor runs"
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - in: path
+          name: monitor_id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: "Array of MonitorRun objects"
+
+  /v1/alerts:
+    get:
+      summary: "List generated alerts from monitors"
+      security:
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: "Array of Alert objects"
+
+  /v1/webhooks:
+    post:
+      summary: "Register a webhook endpoint"
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookCreateRequest'
+      responses:
+        '201':
+          description: "Webhook registered"
+
+  /v1/webhooks/test:
+    post:
+      summary: "Fire a test event to a registered webhook"
+      security:
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: "Test event fired"
+
+  /v1/rulepacks:
+    get:
+      summary: "List supported rulepack versions and schemas"
+      security:
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: "Rulepack information"
+
+  /v1/usage:
+    get:
+      summary: "Get billing usage events for the current workspace"
+      security:
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: "Usage statistics"
+
+  /v1/openapi.json:
+    get:
+      summary: "Get OpenAPI schema"
+      responses:
+        '200':
+          description: "OpenAPI JSON"
